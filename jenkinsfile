@@ -1,6 +1,6 @@
-// Jenkinsfile - Pipeline для CI/CD
+// Jenkinsfile - Pipeline для CI/CD (адаптировано для Windows с bat)
 pipeline {
-    agent any  // Запуск на любом агенте (локально)
+    agent any  // Запуск на любом агенте
 
     environment {
         // Переменные: можно добавить creds для deploy, если нужно
@@ -24,7 +24,7 @@ pipeline {
             }
             steps {
                 echo 'Installing dependencies...'
-                sh 'pip install -r requirements.txt'  // Установка Flask и pytest
+                bat 'pip install -r requirements.txt'  // Установка Flask и pytest
             }
         }
 
@@ -36,8 +36,8 @@ pipeline {
                 }
             }
             steps {
-                echo 'Running tests.....'
-                sh 'pytest test_engine.py'  // Запуск тестов
+                echo 'Running tests...'
+                bat 'pytest test_engine.py'  // Запуск тестов
             }
         }
 
@@ -47,18 +47,14 @@ pipeline {
             }
             steps {
                 echo 'Deploying application...'
-                // Запуск приложения в фоне
-                sh '''
-                    nohup python app.py > app.log 2>&1 &
-                    sleep 5  # Ждем запуска
-                '''
-                // Health-check: Проверка, что app работает
-                sh '''
-                    curl -f http://localhost:${APP_PORT}/ || exit 1  # Если не отвечает - fail
+                // Запуск приложения в фоне (Windows-стиль)
+                bat '''
+                    start /B python app.py > app.log 2>&1
+                    timeout /T 5  # Ждем запуска
+                    curl -f http://localhost:%APP_PORT%/ || exit /B 1  # Если не отвечает - fail
                     echo "Application is running and accessible!"
+                    taskkill /F /IM python.exe /T || exit /B 0  # Остановка после проверки
                 '''
-                // Остановка после проверки (для лабы, в реальности - оставить)
-                sh 'pkill -f "python app.py" || true'
             }
         }
     }
